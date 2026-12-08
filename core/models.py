@@ -22,7 +22,7 @@ class Duelistas:
         self.vitorias = int(vitorias)
         self.derrotas = int(derrotas)
         self.empates = int(empates)
-        self.participacao = participacao
+        self.participacao = int(participacao)
         self.ativo = int(ativo)
 
     @property

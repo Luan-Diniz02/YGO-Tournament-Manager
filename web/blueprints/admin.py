@@ -1,8 +1,13 @@
-from flask import Blueprint, flash, redirect, render_template, request, session, url_for
+import datetime
+import logging
+
+from flask import Blueprint, flash, jsonify, redirect, render_template, request, session, url_for
 
 from web.auth import admin_required, ip_admin_permitido
 from web.security import is_safe_redirect_target
 from web.services.admin_service import AdminService
+
+logger = logging.getLogger(__name__)
 
 
 def create_admin_blueprint(conexao, ordenar_duelistas_para_rank):
@@ -49,10 +54,10 @@ def create_admin_blueprint(conexao, ordenar_duelistas_para_rank):
         
         if request.method == 'POST':
             ok, torneio_id, mensagem = admin_service.cadastrar_torneio(
-                request.form['nome_torneio'].strip(),
+                request.form.get('nome_torneio', '').strip(),
                 request.form.get('rodadas'),
                 request.form.get('duelistas'),
-                request.form['data'].strip(),
+                request.form.get('data', '').strip(),
                 request.form.get('temporada_id')
             )
 
@@ -73,7 +78,7 @@ def create_admin_blueprint(conexao, ordenar_duelistas_para_rank):
 
         if request.method == 'POST':
             status_filtro = request.form.get('status_filtro', 'todos')
-            nome_busca = request.form['nome_busca'].strip()
+            nome_busca = request.form.get('nome_busca', '').strip()
 
         resultado = admin_service.buscar_duelistas(status_filtro=status_filtro, nome_busca=nome_busca)
 
@@ -100,7 +105,7 @@ def create_admin_blueprint(conexao, ordenar_duelistas_para_rank):
         if request.method == 'POST':
             ok, mensagem = admin_service.atualizar_duelista(
                 duelista,
-                request.form['nome'].strip(),
+                request.form.get('nome', '').strip(),
                 request.form.get('vitorias'),
                 request.form.get('derrotas'),
                 request.form.get('empates'),
@@ -117,7 +122,7 @@ def create_admin_blueprint(conexao, ordenar_duelistas_para_rank):
     @admin_bp.route('/torneio/<int:id>/adicionar_jogador', methods=['POST'])
     @admin_required
     def adicionar_jogador_torneio(id):
-        nome = request.form['nome_duelista'].strip()
+        nome = request.form.get('nome_duelista', '').strip()
         topou_torneio = request.form.get('topou_torneio') == 'on'
         ok, payload, mensagem = admin_service.validar_payload_participacao(
             nome,
@@ -135,8 +140,9 @@ def create_admin_blueprint(conexao, ordenar_duelistas_para_rank):
         try:
             sucesso_msg = admin_service.registrar_participacao(id, payload)
             flash(sucesso_msg, 'success')
-        except Exception as e:
-            flash(f'Erro ao registrar participante: {str(e)}', 'error')
+        except Exception:
+            logger.exception('Erro ao registrar participante no torneio id=%s', id)
+            flash('Erro ao registrar participante no torneio.', 'error')
 
         return redirect(url_for('public.painel_torneio', id=id))
 
@@ -145,8 +151,9 @@ def create_admin_blueprint(conexao, ordenar_duelistas_para_rank):
     def desativar_duelista(nome):
         try:
             flash(admin_service.desativar_duelista(nome), 'success')
-        except Exception as e:
-            flash(f'Erro ao inativar duelista {nome}: {str(e)}', 'error')
+        except Exception:
+            logger.exception('Erro ao inativar duelista %s', nome)
+            flash(f'Erro ao inativar duelista {nome}.', 'error')
 
         return redirect(url_for('admin.buscar_duelista'))
 
@@ -155,8 +162,9 @@ def create_admin_blueprint(conexao, ordenar_duelistas_para_rank):
     def reativar_duelista(nome):
         try:
             flash(admin_service.reativar_duelista(nome), 'success')
-        except Exception as e:
-            flash(f'Erro ao reativar duelista {nome}: {str(e)}', 'error')
+        except Exception:
+            logger.exception('Erro ao reativar duelista %s', nome)
+            flash(f'Erro ao reativar duelista {nome}.', 'error')
 
         return redirect(url_for('admin.buscar_duelista'))
 
@@ -169,8 +177,9 @@ def create_admin_blueprint(conexao, ordenar_duelistas_para_rank):
                 flash(mensagem, 'success')
             else:
                 flash(mensagem, 'error')
-        except Exception as e:
-            flash(f'Erro ao excluir duelista {nome}: {str(e)}', 'error')
+        except Exception:
+            logger.exception('Erro ao excluir duelista %s', nome)
+            flash(f'Erro ao excluir duelista {nome}.', 'error')
 
         return redirect(url_for('admin.buscar_duelista'))
 
@@ -179,8 +188,9 @@ def create_admin_blueprint(conexao, ordenar_duelistas_para_rank):
     def excluir_torneio(id):
         try:
             flash(admin_service.excluir_torneio(id), 'success')
-        except Exception as e:
-            flash(f'Erro ao excluir torneio: {str(e)}', 'error')
+        except Exception:
+            logger.exception('Erro ao excluir torneio id=%s', id)
+            flash('Erro ao excluir torneio.', 'error')
 
         return redirect(url_for('public.visualizar_torneios'))
 
@@ -247,8 +257,10 @@ def create_admin_blueprint(conexao, ordenar_duelistas_para_rank):
     @admin_bp.route('/torneio/<int:id>/editar', methods=['GET', 'POST'])
     @admin_required
     def editar_torneio(id):
-        torneio = conexao.get_torneio(id)
+        torneio = admin_service.obter_torneio(id)
         if not torneio:
+            if request.method == 'GET':
+                return jsonify({'error': 'Torneio não encontrado.'}), 404
             flash('Torneio não encontrado!', 'error')
             return redirect(url_for('public.visualizar_torneios'))
 
@@ -268,10 +280,7 @@ def create_admin_blueprint(conexao, ordenar_duelistas_para_rank):
             return redirect(url_for('public.visualizar_torneios'))
 
         # GET: retorna os dados do torneio como JSON (usado pelo modal via fetch)
-        from flask import jsonify
-        import datetime
         torneio_data = dict(torneio)
-        # Serializa campos de data para string
         for campo in ('data', 'created_at', 'updated_at'):
             if campo in torneio_data and isinstance(torneio_data[campo], (datetime.date, datetime.datetime)):
                 torneio_data[campo] = torneio_data[campo].isoformat()

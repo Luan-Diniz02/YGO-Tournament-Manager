@@ -3,7 +3,7 @@ import os
 import secrets
 from urllib.parse import urljoin, urlparse
 
-from flask import flash, redirect, request, session, url_for
+from flask import flash, jsonify, redirect, request, session, url_for
 
 _CSRF_SESSION_KEY = '_csrf_token'
 _CSRF_FORM_KEY = '_csrf_token'
@@ -58,8 +58,12 @@ def _enforce_csrf():
     if validate_csrf_token(session_token, request_token):
         return None
 
+    if request.is_json or request.path.startswith('/api/') or request.accept_mimetypes.best == 'application/json':
+        return jsonify({'error': 'Sessão inválida ou token CSRF ausente.'}), 403
+
     flash('Sessão inválida ou expirada. Tente novamente.', 'error')
-    return redirect(request.referrer or url_for('public.index'))
+    destino = request.referrer if is_safe_redirect_target(request.referrer) else url_for('public.index')
+    return redirect(destino)
 
 
 def configure_security(app):
@@ -68,6 +72,8 @@ def configure_security(app):
         raise RuntimeError('FLASK_SECRET_KEY nao configurada. Defina a variavel de ambiente antes de iniciar a aplicacao.')
 
     app.secret_key = secret_key
+    app.config.setdefault('SESSION_COOKIE_HTTPONLY', True)
+    app.config.setdefault('SESSION_COOKIE_SAMESITE', 'Lax')
 
     @app.context_processor
     def inject_csrf_token():
@@ -76,5 +82,12 @@ def configure_security(app):
     @app.before_request
     def csrf_protect():
         return _enforce_csrf()
+
+    @app.after_request
+    def apply_security_headers(response):
+        response.headers.setdefault('X-Content-Type-Options', 'nosniff')
+        response.headers.setdefault('X-Frame-Options', 'SAMEORIGIN')
+        response.headers.setdefault('Referrer-Policy', 'strict-origin-when-cross-origin')
+        return response
 
     return app

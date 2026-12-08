@@ -1,9 +1,12 @@
+import logging
 import os
 from dotenv import load_dotenv
 import mysql.connector
 from mysql.connector import errorcode
 from mysql.connector.pooling import MySQLConnectionPool
 from core.models import Duelistas
+
+logger = logging.getLogger(__name__)
 
 # Carrega as variáveis de ambiente do arquivo .env
 load_dotenv()
@@ -421,10 +424,42 @@ class Conexao:
             conexao.close()
 
     def excluir_torneio(self, torneio_id):
+        """Exclui um torneio e reverte atomicamente os acumulados dos participantes em `duelistas`."""
         conexao = self.conectar_bd()
         try:
-            cursor = conexao.cursor()
+            cursor = conexao.cursor(dictionary=True)
+            cursor.execute(
+                """
+                SELECT duelista_id, vitorias, derrotas, empates, pontos_obtidos
+                FROM torneio_participantes
+                WHERE torneio_id = %s
+                """,
+                (torneio_id,),
+            )
+            participantes = cursor.fetchall() or []
+
             cursor.execute("DELETE FROM torneios WHERE id = %s", (torneio_id,))
+
+            for p in participantes:
+                cursor.execute(
+                    """
+                    UPDATE duelistas
+                    SET vitorias = GREATEST(vitorias - %s, 0),
+                        derrotas = GREATEST(derrotas - %s, 0),
+                        empates = GREATEST(empates - %s, 0),
+                        participacao = GREATEST(participacao - 1, 0),
+                        pontos = GREATEST(pontos - %s, 0)
+                    WHERE id = %s
+                    """,
+                    (
+                        int(p['vitorias']),
+                        int(p['derrotas']),
+                        int(p['empates']),
+                        int(p['pontos_obtidos']),
+                        int(p['duelista_id']),
+                    ),
+                )
+
             conexao.commit()
         except Exception as e:
             conexao.rollback()
@@ -494,12 +529,11 @@ class Conexao:
                 duelista = cursor.fetchone()
 
                 if not duelista:
-                    # Insere caso não exista, com 0 em tudo, para que o bloco abaixo some os valores corretos
+                    # Insere caso não exista, com 0 em tudo, na mesma transação para garantir atomicidade
                     cursor.execute(
                         "INSERT INTO duelistas (nome, vitorias, derrotas, empates, participacao, pontos, ativo) VALUES (%s, 0, 0, 0, 0, 0, 1)",
                         (nome,)
                     )
-                    conexao.commit()
                     cursor.execute("SELECT * FROM duelistas WHERE nome = %s", (nome,))
                     duelista = cursor.fetchone()
 
@@ -567,6 +601,9 @@ class Conexao:
                     """, (vitorias, derrotas, empates, pontos_torneio_novos, duelista['id']))
 
                 conexao.commit()
+            except Exception:
+                conexao.rollback()
+                raise
             finally:
                 conexao.close()
 
@@ -921,18 +958,41 @@ class Conexao:
                 )
                 historico = cursor.fetchall()
 
+                posicoes_por_torneio = {}
+                if historico:
+                    torneio_ids = [int(ev['torneio_id']) for ev in historico]
+                    placeholders = ", ".join(["%s"] * len(torneio_ids))
+                    cursor.execute(
+                        f"""
+                        SELECT tp.torneio_id, d.nome
+                        FROM torneio_participantes tp
+                        JOIN duelistas d ON tp.duelista_id = d.id
+                        WHERE tp.torneio_id IN ({placeholders})
+                        ORDER BY
+                            tp.torneio_id ASC,
+                            CASE WHEN tp.topou_torneio = 1 AND tp.colocacao_top IS NOT NULL THEN 0 ELSE 1 END,
+                            CASE WHEN tp.topou_torneio = 1 AND tp.colocacao_top IS NOT NULL THEN tp.colocacao_top ELSE 9999 END,
+                            tp.pontos_obtidos DESC,
+                            tp.vitorias DESC,
+                            tp.derrotas ASC,
+                            d.nome ASC
+                        """,
+                        tuple(torneio_ids),
+                    )
+                    linhas_ranking_torneios = cursor.fetchall() or []
+                    contadores_torneio = {}
+                    for linha in linhas_ranking_torneios:
+                        tid = int(linha['torneio_id'])
+                        contadores_torneio[tid] = contadores_torneio.get(tid, 0) + 1
+                        posicoes_por_torneio[(tid, str(linha['nome']).casefold())] = contadores_torneio[tid]
+
                 for evento in historico:
                     partidas_evento = int(evento['vitorias']) + int(evento['derrotas']) + int(evento['empates'])
                     evento['partidas'] = partidas_evento
                     evento['win_rate_evento'] = percentual(int(evento['vitorias']), partidas_evento)
-
-                    posicao_geral = None
-                    participantes_torneio = self.listar_participantes_torneio(evento['torneio_id'])
-                    for idx, participante in enumerate(participantes_torneio, start=1):
-                        if participante['nome'].casefold() == duelista['nome'].casefold():
-                            posicao_geral = idx
-                            break
-                    evento['posicao_geral'] = posicao_geral
+                    evento['posicao_geral'] = posicoes_por_torneio.get(
+                        (int(evento['torneio_id']), str(duelista['nome']).casefold())
+                    )
 
                 partidas_total = int(duelista['vitorias']) + int(duelista['derrotas']) + int(duelista['empates'])
 
@@ -1034,9 +1094,12 @@ class Conexao:
                 if int(duelista['campeonatos']) > 0 and int(duelista['campeonatos']) == max_campeonatos:
                     conquistas.append({'rotulo': 'Maior Campeão', 'icone': 'fa-trophy', 'classe': 'bg-primary'})
 
-                if max_win_rate is not None and resumo['win_rate_geral'] == max_win_rate:
+                elegivel_duelista_wr = (
+                    int(duelista['participacao']) >= min_participacoes_win_rate and partidas_total > 0
+                )
+                if max_win_rate is not None and elegivel_duelista_wr and resumo['win_rate_geral'] == max_win_rate:
                     conquistas.append({
-                        'rotulo': f'Elite Win Rate',
+                        'rotulo': 'Elite Win Rate',
                         'icone': 'fa-bolt',
                         'classe': 'bg-success'
                     })

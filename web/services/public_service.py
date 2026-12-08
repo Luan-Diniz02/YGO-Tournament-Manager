@@ -1,3 +1,8 @@
+import logging
+
+logger = logging.getLogger(__name__)
+
+
 class PublicService:
     def __init__(self, conexao, ordenar_duelistas_para_rank):
         self.conexao = conexao
@@ -12,8 +17,9 @@ class PublicService:
             cursor.execute('SELECT 1')
             cursor.fetchone()
             return {'status': 'ok', 'database': 'up'}, 200
-        except Exception as e:
-            return {'status': 'degraded', 'database': 'down', 'error': str(e)}, 503
+        except Exception:
+            logger.exception('Falha na verificação de saúde do banco de dados')
+            return {'status': 'degraded', 'database': 'down'}, 503
         finally:
             if cursor:
                 cursor.close()

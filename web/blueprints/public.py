@@ -1,5 +1,9 @@
+import logging
+
 from flask import Blueprint, current_app, flash, jsonify, redirect, render_template, request, send_from_directory, url_for
 from web.services.public_service import PublicService
+
+logger = logging.getLogger(__name__)
 
 
 def _extrair_filtros_temporada(request_args, temp_ativa, temporadas):
@@ -86,8 +90,9 @@ def create_public_blueprint(conexao, ordenar_duelistas_para_rank):
                 data_inicio or None,
                 data_fim or None
             )
-        except Exception as e:
-            flash(f'Nao foi possivel carregar o dashboard agora. Erro: {e}', 'error')
+        except Exception:
+            logger.exception('Erro ao carregar dashboard de estatísticas')
+            flash('Nao foi possivel carregar o dashboard agora.', 'error')
 
         # temporada_atual sempre como str para a comparação Jinja2 no dropdown
         return render_template(

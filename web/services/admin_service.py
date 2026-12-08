@@ -1,6 +1,20 @@
+import datetime
+import hmac
+import logging
 import os
 
 from core.models import Torneio
+
+logger = logging.getLogger(__name__)
+
+
+def _validar_data_iso(valor):
+    if not valor:
+        return True, None
+    try:
+        return True, datetime.date.fromisoformat(str(valor).strip())
+    except ValueError:
+        return False, None
 
 
 class AdminService:
@@ -15,7 +29,9 @@ class AdminService:
         if not admin_password:
             return False, 'ADMIN_PASSWORD nao esta configurada no ambiente de producao.'
 
-        if username == admin_username and password == admin_password:
+        user_ok = hmac.compare_digest(str(username or ''), str(admin_username))
+        pass_ok = hmac.compare_digest(str(password or ''), str(admin_password))
+        if user_ok and pass_ok:
             return True, ''
 
         return False, 'Usuario ou senha invalidos.'
@@ -29,6 +45,10 @@ class AdminService:
 
         if not nome or not data:
             return False, None, 'O nome do torneio e a data nao podem estar vazios.'
+
+        data_ok, _ = _validar_data_iso(data)
+        if not data_ok:
+            return False, None, 'A data do torneio deve estar no formato valido (AAAA-MM-DD).'
 
         if rodadas <= 0 or duelistas <= 0:
             return False, None, 'Os valores de rodadas e duelistas devem ser positivos.'
@@ -188,43 +208,67 @@ class AdminService:
         self.conexao.excluir_torneio(torneio_id)
         return 'Torneio excluido com sucesso!'
 
+    def obter_torneio(self, torneio_id):
+        return self.conexao.get_torneio(torneio_id)
+
     def listar_temporadas(self):
         return self.conexao.listar_temporadas()
 
     def obter_temporada_ativa(self):
         return self.conexao.obter_temporada_ativa()
 
+    def _validar_datas_temporada(self, data_inicio, data_fim):
+        ok_inicio, dt_inicio = _validar_data_iso(data_inicio)
+        if not ok_inicio:
+            return False, 'A data de início da temporada é inválida.'
+        ok_fim, dt_fim = _validar_data_iso(data_fim)
+        if not ok_fim:
+            return False, 'A data de fim da temporada é inválida.'
+        if dt_inicio and dt_fim and dt_fim < dt_inicio:
+            return False, 'A data de fim da temporada não pode ser anterior à data de início.'
+        return True, ''
+
     def criar_temporada(self, nome, data_inicio, data_fim, ativa):
         if not nome:
             return False, 'O nome da temporada é obrigatório.'
+        datas_ok, msg_data = self._validar_datas_temporada(data_inicio, data_fim)
+        if not datas_ok:
+            return False, msg_data
         try:
             self.conexao.criar_temporada(nome, data_inicio, data_fim, ativa)
             return True, 'Temporada criada com sucesso!'
-        except Exception as e:
-            return False, f'Erro ao criar temporada: {str(e)}'
+        except Exception:
+            logger.exception('Erro ao criar temporada')
+            return False, 'Não foi possível criar a temporada agora.'
 
     def definir_temporada_ativa(self, id):
         try:
             self.conexao.definir_temporada_ativa(id)
             return True, 'Temporada ativada com sucesso!'
-        except Exception as e:
-            return False, f'Erro ao ativar temporada: {str(e)}'
+        except Exception:
+            logger.exception('Erro ao ativar temporada id=%s', id)
+            return False, 'Não foi possível ativar a temporada agora.'
 
     def atualizar_temporada(self, id, nome, data_inicio, data_fim, ativa):
         if not nome:
             return False, 'O nome da temporada é obrigatório.'
+        datas_ok, msg_data = self._validar_datas_temporada(data_inicio, data_fim)
+        if not datas_ok:
+            return False, msg_data
         try:
             self.conexao.atualizar_temporada(id, nome, data_inicio, data_fim, ativa)
             return True, 'Temporada atualizada com sucesso!'
-        except Exception as e:
-            return False, f'Erro ao atualizar temporada: {str(e)}'
+        except Exception:
+            logger.exception('Erro ao atualizar temporada id=%s', id)
+            return False, 'Não foi possível atualizar a temporada agora.'
 
     def excluir_temporada(self, id):
         try:
             self.conexao.excluir_temporada(id)
             return True, 'Temporada excluída. Os torneios vinculados a ela não foram apagados.'
-        except Exception as e:
-            return False, f'Erro ao excluir temporada: {str(e)}'
+        except Exception:
+            logger.exception('Erro ao excluir temporada id=%s', id)
+            return False, 'Não foi possível excluir a temporada agora.'
 
     def atualizar_torneio(self, id, nome, rodadas_raw, duelistas_raw, data, temporada_id=None):
         try:
@@ -235,6 +279,10 @@ class AdminService:
 
         if not nome or not data:
             return False, 'O nome do torneio e a data não podem estar vazios.'
+
+        data_ok, _ = _validar_data_iso(data)
+        if not data_ok:
+            return False, 'A data do torneio deve estar no formato válido (AAAA-MM-DD).'
 
         if rodadas <= 0 or duelistas <= 0:
             return False, 'Os valores de rodadas e duelistas devem ser positivos.'
@@ -247,5 +295,6 @@ class AdminService:
         try:
             self.conexao.atualizar_torneio(id, nome, rodadas, duelistas, data, temporada_id)
             return True, 'Torneio atualizado com sucesso!'
-        except Exception as e:
-            return False, f'Erro ao atualizar torneio: {str(e)}'
+        except Exception:
+            logger.exception('Erro ao atualizar torneio id=%s', id)
+            return False, 'Não foi possível atualizar o torneio agora.'
