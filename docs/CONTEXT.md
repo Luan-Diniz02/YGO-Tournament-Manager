@@ -7,7 +7,7 @@ Este documento deve ser consultado antes de qualquer nova implementação.
 
 ## Arquitetura de Páginas
 
-### Mapa de rotas públicas
+### Mapa de rotas públicas (HTML)
 
 | Rota | Template | Propósito |
 |---|---|---|
@@ -15,23 +15,44 @@ Este documento deve ser consultado antes de qualquer nova implementação.
 | `/dashboard` | `dashboard_estatisticas.html` | Ranking unificado + estatísticas comparativas (filtrável por temporada) |
 | `/ranking` | — | **Redireciona para `/dashboard`** (não tem template próprio) |
 | `/dashboard/duelista/<nome>` | `dashboard_duelista.html` | Perfil individual — drill-down exclusivo |
+| `/comparar` | `comparar_duelistas.html` | Comparador Head-to-Head entre dois duelistas e torneios em comum |
 | `/visualizar_torneios` | `visualizar_torneios.html` | Lista de todos os torneios cadastrados (com coluna de temporada) |
 | `/torneio/<id>` | `painel_torneio.html` | Resultados de um torneio específico |
+| `/health` | JSON | Health check de conectividade com o banco (`200` / `503`) |
 
-### Mapa de rotas administrativas (`/admin/*` — protegidas por sessão)
+### Mapa da API REST Pública (`/api/v1/*`)
 
 | Rota | Método | Propósito |
 |---|---|---|
-| `/admin/cadastrar_torneio` | GET / POST | Formulário de criação de torneio |
-| `/admin/torneio/<id>/editar` | GET / POST | Edição de torneio (GET retorna JSON, POST aplica) |
-| `/admin/torneio/<id>/excluir` | POST | Exclusão de torneio |
-| `/admin/buscar_duelista` | GET / POST | Busca + edição/reativação de duelistas |
-| `/admin/alterar/<nome>` | GET / POST | Formulário de edição de duelista |
-| `/admin/temporadas` | GET | Listagem e gerenciamento de temporadas |
-| `/admin/temporadas/cadastrar` | POST | Criação de nova temporada |
-| `/admin/temporadas/<id>/ativar` | POST | Define uma temporada como ativa (atual) |
-| `/admin/temporadas/<id>/editar` | POST | Edição de nome, datas e status de temporada |
-| `/admin/temporadas/<id>/excluir` | POST | Exclusão de temporada (torneios não são apagados) |
+| `/api/v1/ranking` | GET | Ranking completo + resumo e líderes em JSON (filtros `temporada`, `data_inicio`, `data_fim`) |
+| `/api/v1/ranking.csv` | GET | Exportação CSV do ranking filtrado com sanitização anti-CSV Injection |
+| `/api/v1/duelistas/<nome>` | GET | Perfil completo, conquistas e histórico do duelista (`404` se inexistente) |
+| `/api/v1/torneios` | GET | Listagem de torneios (filtro opcional `temporada`) |
+| `/api/v1/torneios/<id>` | GET | Metadados e classificação completa de um torneio (`404` se inexistente) |
+| `/api/v1/temporadas` | GET | Temporada ativa e histórico de temporadas |
+| `/api/v1/comparar` | GET | Comparação Head-to-Head (`duelista_a`, `duelista_b`, filtros de temporada) |
+
+### Mapa de rotas administrativas (protegidas por sessão + CSRF)
+
+| Rota | Método | Propósito |
+|---|---|---|
+| `/admin/login` | GET / POST | Autenticação de administrador (`hmac.compare_digest` + IP allowlist) |
+| `/admin/logout` | POST | Encerramento de sessão administrativa |
+| `/cadastrar_torneio` | GET / POST | Formulário de criação de torneio |
+| `/torneio/<id>/editar` | GET / POST | Edição de torneio (`GET` retorna JSON / `404`, `POST` aplica) |
+| `/torneio/<id>/adicionar_jogador` | POST | Registro/edição transacional de participante em torneio |
+| `/excluir_torneio/<id>` | POST | Exclusão de torneio com reversão atômica de pontos em `duelistas` |
+| `/buscar_duelista` | GET / POST | Busca + edição/inativação/reativação de duelistas |
+| `/alterar_duelista/<nome>` | GET / POST | Formulário de edição de duelista |
+| `/desativar_duelista/<nome>` | POST | Inativação lógica preservando histórico |
+| `/reativar_duelista/<nome>` | POST | Reativação de duelista no ranking |
+| `/excluir_duelista_definitivo/<nome>` | POST | Exclusão definitiva (somente sem participações) |
+| `/admin/reconciliar_ranking` | POST | Reconciliação transacional da tabela `duelistas` a partir de `torneio_participantes` |
+| `/temporadas` | GET | Listagem e gerenciamento de temporadas |
+| `/temporadas/cadastrar` | POST | Criação de nova temporada |
+| `/temporadas/<id>/ativar` | POST | Define uma temporada como ativa (atual) |
+| `/temporadas/<id>/editar` | POST | Edição de nome, datas e status de temporada |
+| `/temporadas/<id>/excluir` | POST | Exclusão de temporada (torneios não são apagados) |
 
 ### Regra de responsabilidade das páginas
 
