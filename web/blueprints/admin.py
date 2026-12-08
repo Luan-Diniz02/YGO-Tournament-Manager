@@ -286,4 +286,11 @@ def create_admin_blueprint(conexao, ordenar_duelistas_para_rank):
                 torneio_data[campo] = torneio_data[campo].isoformat()
         return jsonify(torneio_data)
 
+    @admin_bp.route('/admin/reconciliar_ranking', methods=['POST'])
+    @admin_required
+    def reconciliar_ranking():
+        ok, msg = admin_service.recalcular_snapshots_duelistas()
+        flash(msg, 'success' if ok else 'error')
+        return redirect(url_for('admin.buscar_duelista'))
+
     return admin_bp

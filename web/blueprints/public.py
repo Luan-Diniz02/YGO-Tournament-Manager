@@ -157,4 +157,41 @@ def create_public_blueprint(conexao, ordenar_duelistas_para_rank):
             todos_duelistas=dados_painel['todos_duelistas'],
         )
 
+    @public_bp.route('/comparar')
+    def comparar_duelistas():
+        temporadas = public_service.listar_temporadas()
+        temp_ativa = public_service.obter_temporada_ativa()
+        temporada_id, data_inicio, data_fim, nome_temporada_atual = _extrair_filtros_temporada(
+            request.args, temp_ativa, temporadas
+        )
+
+        duelistas_nomes = public_service.listar_nomes_duelistas_ativos()
+        duelista_a = request.args.get('duelista_a', '').strip()
+        duelista_b = request.args.get('duelista_b', '').strip()
+
+        comparacao = None
+        if duelista_a and duelista_b:
+            comparacao, erro = public_service.comparar_duelistas(
+                duelista_a,
+                duelista_b,
+                temporada_id=temporada_id,
+                data_inicio=data_inicio or None,
+                data_fim=data_fim or None,
+            )
+            if erro:
+                flash(erro, 'error')
+
+        return render_template(
+            'comparar_duelistas.html',
+            duelistas_nomes=duelistas_nomes,
+            duelista_a=duelista_a,
+            duelista_b=duelista_b,
+            comparacao=comparacao,
+            temporadas=temporadas,
+            temporada_atual=str(temporada_id),
+            nome_temporada_atual=nome_temporada_atual,
+            data_inicio=data_inicio,
+            data_fim=data_fim,
+        )
+
     return public_bp

@@ -1,0 +1,255 @@
+{% extends "base.html" %}
+
+{% block title %}Comparar Duelistas - Liga YGO Marabá{% endblock %}
+
+{% block content %}
+<div class="row mb-4">
+    <div class="col-12">
+        <div class="card shadow-sm">
+            <div class="card-header bg-dark text-white d-flex justify-content-between align-items-center flex-wrap gap-2">
+                <div class="d-flex align-items-center gap-2">
+                    <i class="fas fa-scale-balanced text-warning"></i>
+                    <h4 class="mb-0">Comparador Frente a Frente (Head-to-Head)</h4>
+                </div>
+                <span class="badge bg-light text-dark">{{ nome_temporada_atual }}</span>
+            </div>
+            <div class="card-body">
+                <form method="GET" action="{{ url_for('public.comparar_duelistas') }}" class="row g-3 align-items-end">
+                    <div class="col-md-4">
+                        <label for="duelista_a" class="form-label fw-bold">
+                            <i class="fas fa-user text-primary me-1"></i> Duelista A
+                        </label>
+                        <select name="duelista_a" id="duelista_a" class="form-select" required>
+                            <option value="">Selecione o 1º duelista...</option>
+                            {% for nome in duelistas_nomes %}
+                            <option value="{{ nome }}" {% if duelista_a.casefold() == nome.casefold() %}selected{% endif %}>{{ nome }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-md-4">
+                        <label for="duelista_b" class="form-label fw-bold">
+                            <i class="fas fa-user text-warning me-1"></i> Duelista B
+                        </label>
+                        <select name="duelista_b" id="duelista_b" class="form-select" required>
+                            <option value="">Selecione o 2º duelista...</option>
+                            {% for nome in duelistas_nomes %}
+                            <option value="{{ nome }}" {% if duelista_b.casefold() == nome.casefold() %}selected{% endif %}>{{ nome }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-md-2">
+                        <label for="temporada" class="form-label fw-bold">
+                            <i class="fas fa-layer-group me-1"></i> Temporada
+                        </label>
+                        <select name="temporada" id="temporada" class="form-select">
+                            <option value="geral" {% if temporada_atual == 'geral' %}selected{% endif %}>Geral (All-time)</option>
+                            {% for temp in temporadas %}
+                            <option value="{{ temp.id }}" {% if temporada_atual == temp.id|string %}selected{% endif %}>
+                                {{ temp.nome }}{% if temp.ativa %} (Atual){% endif %}
+                            </option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-md-2">
+                        <button type="submit" class="btn btn-primary w-100 fw-bold">
+                            <i class="fas fa-bolt me-1"></i> Comparar
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+{% if comparacao %}
+{% set a = comparacao.duelista_a %}
+{% set b = comparacao.duelista_b %}
+{% set h2h = comparacao.confronto_torneios %}
+
+<!-- Placar de Torneios em Comum -->
+<div class="row g-3 mb-4">
+    <div class="col-md-4">
+        <div class="card shadow-sm h-100 border-primary">
+            <div class="card-body text-center">
+                <span class="badge bg-primary-subtle text-primary border border-primary-subtle mb-2">Duelista A</span>
+                <h4 class="fw-bold mb-1">
+                    <a href="{{ url_for('public.dashboard_duelista', nome=a.duelista.nome) }}" class="text-decoration-none text-dark">
+                        {{ a.duelista.nome }}
+                    </a>
+                </h4>
+                <div class="fs-2 fw-bold text-primary">{{ a.duelista.pontos }} <small class="fs-6 text-muted">pts</small></div>
+                <div class="small text-muted">
+                    {{ a.duelista.vitorias }}V / {{ a.duelista.derrotas }}D &bull; {{ '%.1f'|format(a.resumo.win_rate_geral) }}% WR
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-4">
+        <div class="card shadow-sm h-100">
+            <div class="card-body text-center d-flex flex-column justify-content-center">
+                <small class="text-uppercase text-muted fw-bold mb-1">Melhor Colocação em Torneios Comuns</small>
+                <div class="fs-2 fw-bold">
+                    <span class="text-primary">{{ h2h.vantagem_a }}</span>
+                    <span class="text-muted mx-2">&times;</span>
+                    <span class="text-warning">{{ h2h.vantagem_b }}</span>
+                </div>
+                <small class="text-muted">
+                    {{ h2h.total_comuns }} {{ 'torneio em comum' if h2h.total_comuns == 1 else 'torneios em comum' }}
+                    {% if h2h.empates > 0 %} &bull; {{ h2h.empates }} empate(s){% endif %}
+                </small>
+                <div class="mt-2">
+                    <button type="button" class="btn btn-sm btn-outline-secondary js-copy-link" data-copy-url="{{ request.url }}">
+                        <i class="fas fa-link me-1"></i> Copiar Link
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-4">
+        <div class="card shadow-sm h-100 border-warning">
+            <div class="card-body text-center">
+                <span class="badge bg-warning-subtle text-warning border border-warning-subtle mb-2">Duelista B</span>
+                <h4 class="fw-bold mb-1">
+                    <a href="{{ url_for('public.dashboard_duelista', nome=b.duelista.nome) }}" class="text-decoration-none text-dark">
+                        {{ b.duelista.nome }}
+                    </a>
+                </h4>
+                <div class="fs-2 fw-bold text-warning">{{ b.duelista.pontos }} <small class="fs-6 text-muted">pts</small></div>
+                <div class="small text-muted">
+                    {{ b.duelista.vitorias }}V / {{ b.duelista.derrotas }}D &bull; {{ '%.1f'|format(b.resumo.win_rate_geral) }}% WR
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Tabela Comparativa de Métricas -->
+<div class="row mb-4">
+    <div class="col-12">
+        <div class="card shadow-sm">
+            <div class="card-header bg-dark text-white d-flex justify-content-between align-items-center">
+                <h5 class="mb-0"><i class="fas fa-chart-bar text-warning me-2"></i>Comparativo de Métricas</h5>
+                <span class="badge bg-light text-dark">{{ nome_temporada_atual }}</span>
+            </div>
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead class="table-dark">
+                        <tr>
+                            <th>Métrica</th>
+                            <th class="text-center">{{ a.duelista.nome }}</th>
+                            <th class="text-center">Diferença (A &minus; B)</th>
+                            <th class="text-center">{{ b.duelista.nome }}</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% set linhas = [
+                            ('Pontos', a.duelista.pontos, b.duelista.pontos, comparacao.deltas.pontos, ''),
+                            ('Win Rate', '%.2f'|format(a.resumo.win_rate_geral), '%.2f'|format(b.resumo.win_rate_geral), comparacao.deltas.win_rate_geral, '%'),
+                            ('Vitórias', a.duelista.vitorias, b.duelista.vitorias, comparacao.deltas.vitorias, ''),
+                            ('Derrotas', a.duelista.derrotas, b.duelista.derrotas, comparacao.deltas.derrotas, ''),
+                            ('Participações', a.duelista.participacao, b.duelista.participacao, comparacao.deltas.participacao, ''),
+                            ('Top Cuts', a.resumo.tops, b.resumo.tops, comparacao.deltas.tops, ''),
+                            ('Títulos', a.resumo.campeonatos, b.resumo.campeonatos, comparacao.deltas.campeonatos, ''),
+                            ('Conversão Top → Título', ('%.2f'|format(a.resumo.taxa_conversao_top_titulo) if a.resumo.tops > 0 else '—'), ('%.2f'|format(b.resumo.taxa_conversao_top_titulo) if b.resumo.tops > 0 else '—'), comparacao.deltas.taxa_conversao_top_titulo, '%')
+                        ] %}
+                        {% for rotulo, val_a, val_b, delta, sufixo in linhas %}
+                        <tr>
+                            <td class="fw-semibold">{{ rotulo }}</td>
+                            <td class="text-center fw-bold">{{ val_a }}{{ sufixo if val_a != '—' else '' }}</td>
+                            <td class="text-center">
+                                {% if delta > 0 %}
+                                <span class="badge bg-success-subtle text-success border border-success-subtle">+{{ delta }}{{ sufixo }}</span>
+                                {% elif delta < 0 %}
+                                <span class="badge bg-danger-subtle text-danger border border-danger-subtle">{{ delta }}{{ sufixo }}</span>
+                                {% else %}
+                                <span class="badge bg-secondary-subtle text-secondary border border-secondary-subtle">0{{ sufixo }}</span>
+                                {% endif %}
+                            </td>
+                            <td class="text-center fw-bold">{{ val_b }}{{ sufixo if val_b != '—' else '' }}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Torneios Disputados em Comum -->
+<div class="row mb-4">
+    <div class="col-12">
+        <div class="card shadow-sm">
+            <div class="card-header bg-dark text-white d-flex justify-content-between align-items-center">
+                <h5 class="mb-0"><i class="fas fa-trophy text-warning me-2"></i>Torneios Disputados em Comum</h5>
+                <span class="badge bg-light text-dark">{{ h2h.total_comuns }} evento(s)</span>
+            </div>
+            {% if h2h.eventos %}
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead class="table-dark">
+                        <tr>
+                            <th>Torneio</th>
+                            <th class="text-center">Data</th>
+                            <th class="text-center">{{ a.duelista.nome }}</th>
+                            <th class="text-center">{{ b.duelista.nome }}</th>
+                            <th class="text-center">Melhor no Evento</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for ev in h2h.eventos %}
+                        <tr>
+                            <td>
+                                <a href="{{ url_for('public.painel_torneio', id=ev.torneio_id) }}" class="fw-semibold text-decoration-none">
+                                    {{ ev.torneio_nome }}
+                                </a>
+                            </td>
+                            <td class="text-center text-muted small">
+                                {{ ev.torneio_data.strftime('%d/%m/%Y') if ev.torneio_data and ev.torneio_data.strftime is defined else (ev.torneio_data or '—') }}
+                            </td>
+                            <td class="text-center">
+                                <span class="fw-bold">{{ ev.a.posicao_geral ~ 'º' if ev.a.posicao_geral else '—' }}</span>
+                                <small class="text-muted d-block">{{ ev.a.vitorias }}V/{{ ev.a.derrotas }}D ({{ ev.a.pontos_obtidos }} pts)</small>
+                            </td>
+                            <td class="text-center">
+                                <span class="fw-bold">{{ ev.b.posicao_geral ~ 'º' if ev.b.posicao_geral else '—' }}</span>
+                                <small class="text-muted d-block">{{ ev.b.vitorias }}V/{{ ev.b.derrotas }}D ({{ ev.b.pontos_obtidos }} pts)</small>
+                            </td>
+                            <td class="text-center">
+                                {% if ev.vencedor == 'a' %}
+                                <span class="badge bg-primary">{{ a.duelista.nome }}</span>
+                                {% elif ev.vencedor == 'b' %}
+                                <span class="badge bg-warning text-dark">{{ b.duelista.nome }}</span>
+                                {% else %}
+                                <span class="badge bg-secondary">Empate</span>
+                                {% endif %}
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% else %}
+            <div class="card-body text-center text-muted py-4">
+                <i class="fas fa-calendar-xmark fs-3 mb-2 d-block"></i>
+                Estes duelistas ainda não disputaram torneios em comum neste filtro.
+            </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% else %}
+<div class="row">
+    <div class="col-12">
+        <div class="card shadow-sm">
+            <div class="card-body text-center py-5 text-muted">
+                <i class="fas fa-scale-balanced fs-1 text-warning mb-3 d-block"></i>
+                <h5 class="fw-bold text-dark">Selecione dois duelistas acima</h5>
+                <p class="mb-0">Veja a comparação direta de pontos, Win Rate, Top Cuts, títulos e o histórico de torneios disputados em comum.</p>
+            </div>
+        </div>
+    </div>
+</div>
+{% endif %}
+{% endblock %}

@@ -1231,3 +1231,42 @@ class Conexao:
         finally:
             conexao.close()
 
+    def recalcular_snapshots_duelistas(self):
+        """
+        Reconcilia atomicamente a tabela materializada `duelistas` a partir da fonte
+        da verdade `torneio_participantes`, eliminando qualquer drift histórico.
+        """
+        conexao = self.conectar_bd()
+        try:
+            cursor = conexao.cursor()
+            cursor.execute(
+                """
+                UPDATE duelistas d
+                LEFT JOIN (
+                    SELECT
+                        duelista_id,
+                        COALESCE(SUM(vitorias), 0) AS total_vitorias,
+                        COALESCE(SUM(derrotas), 0) AS total_derrotas,
+                        COALESCE(SUM(empates), 0) AS total_empates,
+                        COUNT(torneio_id) AS total_participacao,
+                        COALESCE(SUM(pontos_obtidos), 0) AS total_pontos
+                    FROM torneio_participantes
+                    GROUP BY duelista_id
+                ) agg ON agg.duelista_id = d.id
+                SET
+                    d.vitorias = COALESCE(agg.total_vitorias, 0),
+                    d.derrotas = COALESCE(agg.total_derrotas, 0),
+                    d.empates = COALESCE(agg.total_empates, 0),
+                    d.participacao = COALESCE(agg.total_participacao, 0),
+                    d.pontos = COALESCE(agg.total_pontos, 0)
+                """
+            )
+            afetados = cursor.rowcount if cursor.rowcount is not None and cursor.rowcount >= 0 else 0
+            conexao.commit()
+            return afetados
+        except Exception as e:
+            conexao.rollback()
+            raise e
+        finally:
+            conexao.close()
+

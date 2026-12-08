@@ -298,3 +298,11 @@ class AdminService:
         except Exception:
             logger.exception('Erro ao atualizar torneio id=%s', id)
             return False, 'Não foi possível atualizar o torneio agora.'
+
+    def recalcular_snapshots_duelistas(self):
+        try:
+            atualizados = self.conexao.recalcular_snapshots_duelistas()
+            return True, f'Ranking reconciliado com sucesso ({atualizados} registro(s) atualizado(s)).'
+        except Exception:
+            logger.exception('Erro ao reconciliar snapshots de duelistas')
+            return False, 'Não foi possível reconciliar o ranking agora.'
