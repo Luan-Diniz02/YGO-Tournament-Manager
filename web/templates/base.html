@@ -21,8 +21,7 @@
     <script>
         (function() {
             const savedTheme = localStorage.getItem('ygo-theme');
-            const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
-            const theme = savedTheme ? savedTheme : (prefersDark ? 'dark' : 'light');
+            const theme = savedTheme ? savedTheme : 'dark';
             document.documentElement.setAttribute('data-bs-theme', theme);
         })();
     </script>
@@ -51,6 +50,11 @@
                     <li class="nav-item">
                         <a class="nav-link {% if endpoint in ['public.visualizar_torneios', 'public.painel_torneio'] %}active{% endif %}" href="{{ url_for('public.visualizar_torneios') }}" {% if endpoint in ['public.visualizar_torneios', 'public.painel_torneio'] %}aria-current="page"{% endif %}>
                             <i class="fas fa-eye"></i> Torneios
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link {% if endpoint == 'public.comparar_duelistas' %}active{% endif %}" href="{{ url_for('public.comparar_duelistas') }}" {% if endpoint == 'public.comparar_duelistas' %}aria-current="page"{% endif %}>
+                            <i class="fas fa-scale-balanced"></i> Comparar
                         </a>
                     </li>
                     {% if is_admin %}

@@ -22,22 +22,82 @@ document.addEventListener('DOMContentLoaded', function() {
         });
     }
 
-    const initialTheme = document.documentElement.getAttribute('data-bs-theme') || 'light';
+    const initialTheme = document.documentElement.getAttribute('data-bs-theme') || 'dark';
     updateThemeIcons(initialTheme);
+
+    function toggleTheme(announce = false) {
+        const current = document.documentElement.getAttribute('data-bs-theme') || 'dark';
+        const next = current === 'dark' ? 'light' : 'dark';
+        document.documentElement.setAttribute('data-bs-theme', next);
+        localStorage.setItem('ygo-theme', next);
+        updateThemeIcons(next);
+        window.dispatchEvent(new CustomEvent('themeChanged', { detail: { theme: next } }));
+        if (announce) {
+            showToast(next === 'dark' ? 'Modo escuro ativado' : 'Modo claro ativado', 'info');
+        }
+    }
 
     const themeToggles = document.querySelectorAll('.js-theme-toggle');
     themeToggles.forEach(toggle => {
         toggle.addEventListener('click', function(e) {
             e.preventDefault();
-            const current = document.documentElement.getAttribute('data-bs-theme') || 'light';
-            const next = current === 'dark' ? 'light' : 'dark';
-            document.documentElement.setAttribute('data-bs-theme', next);
-            localStorage.setItem('ygo-theme', next);
-            updateThemeIcons(next);
-            
-            // Trigger custom event so charts can update their colors if present
-            window.dispatchEvent(new CustomEvent('themeChanged', { detail: { theme: next } }));
+            toggleTheme(false);
         });
+    });
+
+    // Resetar botões travados quando a página volta do bfcache
+    window.addEventListener('pageshow', function() {
+        document.querySelectorAll('form[data-submitting="true"]').forEach(form => {
+            delete form.dataset.submitting;
+            const submitBtn = form.querySelector('button[type="submit"]');
+            if (submitBtn && form.dataset.originalSubmitText) {
+                submitBtn.innerHTML = form.dataset.originalSubmitText;
+                submitBtn.disabled = false;
+            }
+        });
+    });
+
+    // Botões de cópia de link (.js-copy-link)
+    document.querySelectorAll('.js-copy-link').forEach(btn => {
+        btn.addEventListener('click', async function() {
+            const url = this.getAttribute('data-copy-url') || window.location.href;
+            try {
+                if (navigator.clipboard && navigator.clipboard.writeText) {
+                    await navigator.clipboard.writeText(url);
+                } else {
+                    const tmp = document.createElement('input');
+                    tmp.value = url;
+                    document.body.appendChild(tmp);
+                    tmp.select();
+                    document.execCommand('copy');
+                    tmp.remove();
+                }
+                showToast('Link copiado para a área de transferência!', 'success');
+            } catch (_err) {
+                showToast('Não foi possível copiar o link.', 'warning');
+            }
+        });
+    });
+
+    // Atalhos de teclado: '/' foca busca; Alt+T alterna tema
+    document.addEventListener('keydown', function(e) {
+        const tag = (e.target && e.target.tagName) ? e.target.tagName.toLowerCase() : '';
+        const digitando = tag === 'input' || tag === 'textarea' || tag === 'select' || (e.target && e.target.isContentEditable);
+
+        if (e.altKey && !e.ctrlKey && !e.metaKey && e.key.toLowerCase() === 't') {
+            e.preventDefault();
+            toggleTheme(true);
+            return;
+        }
+
+        if (!digitando && e.key === '/' && !e.ctrlKey && !e.metaKey && !e.altKey) {
+            const campoBusca = document.querySelector('#filtro-nome-dashboard, #nome_busca');
+            if (campoBusca) {
+                e.preventDefault();
+                campoBusca.focus();
+                campoBusca.select();
+            }
+        }
     });
 
     // Add loading animation to buttons on form submit
@@ -157,31 +217,31 @@ document.addEventListener('DOMContentLoaded', function() {
         });
     });
 
-    // Toast notification system
+    // Toast notification system (XSS-safe & stackable)
     function showToast(message, type = 'info') {
         const toastContainer = getToastContainer();
-        
+
         const toast = document.createElement('div');
-        toast.className = `alert alert-${type} alert-dismissible fade show position-fixed`;
-        toast.style.cssText = `
-            top: 20px;
-            right: 20px;
-            z-index: 9999;
-            min-width: 300px;
-            max-width: 400px;
-        `;
-        
-        toast.innerHTML = `
-            ${message}
-            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
-        `;
-        
+        toast.className = `alert alert-${type} alert-dismissible fade show shadow mb-0`;
+        toast.setAttribute('role', 'status');
+
+        const msgSpan = document.createElement('span');
+        msgSpan.textContent = String(message);
+        toast.appendChild(msgSpan);
+
+        const closeBtn = document.createElement('button');
+        closeBtn.type = 'button';
+        closeBtn.className = 'btn-close';
+        closeBtn.setAttribute('data-bs-dismiss', 'alert');
+        closeBtn.setAttribute('aria-label', 'Fechar');
+        toast.appendChild(closeBtn);
+
         toastContainer.appendChild(toast);
-        
+
         // Auto remove after 4 seconds
         setTimeout(() => {
             if (toast.parentNode) {
-                toast.classList.add('fade');
+                toast.classList.remove('show');
                 setTimeout(() => {
                     if (toast.parentNode) {
                         toast.remove();
@@ -192,10 +252,12 @@ document.addEventListener('DOMContentLoaded', function() {
     }
 
     function getToastContainer() {
-        let container = document.querySelector('.toast-container');
+        let container = document.querySelector('.toast-container.ygo-toast-stack');
         if (!container) {
             container = document.createElement('div');
-            container.className = 'toast-container';
+            container.className = 'toast-container ygo-toast-stack position-fixed top-0 end-0 p-3 d-flex flex-column gap-2';
+            container.style.zIndex = '9999';
+            container.style.maxWidth = '380px';
             document.body.appendChild(container);
         }
         return container;

@@ -11,7 +11,15 @@
                     <i class="fas fa-user-astronaut"></i>
                     <h4 class="mb-0">{{ dados.duelista.nome }}</h4>
                 </div>
-                <div class="d-flex gap-2 flex-wrap">
+                <div class="d-flex gap-2 flex-wrap align-items-center">
+                    <a href="{{ url_for('public.comparar_duelistas', duelista_a=dados.duelista.nome, temporada=temporada_atual) }}"
+                        class="btn btn-outline-warning btn-sm" title="Comparar {{ dados.duelista.nome }} com outro duelista">
+                        <i class="fas fa-scale-balanced me-1"></i> Comparar
+                    </a>
+                    <button type="button" class="btn btn-outline-light btn-sm js-copy-link"
+                        data-copy-url="{{ request.url }}" title="Copiar link do perfil">
+                        <i class="fas fa-link me-1"></i> Copiar Link
+                    </button>
                     <span class="badge {% if dados.duelista.ativo == 1 %}bg-success{% else %}bg-danger{% endif %}">
                         {% if dados.duelista.ativo == 1 %}Ativo{% else %}Inativo{% endif %}
                     </span>

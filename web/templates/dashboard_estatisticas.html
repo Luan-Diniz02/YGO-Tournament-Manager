@@ -13,6 +13,14 @@
                     <h4 class="mb-0">Ranking & Estatísticas</h4>
                 </div>
                 <div class="d-flex flex-wrap gap-2 align-items-center">
+                    <a href="{{ url_for('api.api_ranking_csv', temporada=temporada_atual, data_inicio=data_inicio or None, data_fim=data_fim or None) }}"
+                        class="btn btn-outline-light btn-sm" id="btn-export-csv" title="Exportar ranking filtrado em CSV">
+                        <i class="fas fa-file-csv me-1"></i> CSV
+                    </a>
+                    <button type="button" class="btn btn-outline-light btn-sm js-copy-link"
+                        data-copy-url="{{ request.url }}" title="Copiar link deste ranking">
+                        <i class="fas fa-link me-1"></i> Copiar Link
+                    </button>
                     <button type="button" class="btn btn-warning text-dark fw-bold btn-sm shadow-sm"
                         id="btn-share-ranking" data-bs-toggle="modal" data-bs-target="#modalShareRanking">
                         <i class="fas fa-share-nodes me-1"></i> Compartilhar Ranking
