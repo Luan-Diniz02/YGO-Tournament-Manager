@@ -39,6 +39,16 @@ def client(monkeypatch):
     monkeypatch.setenv('ADMIN_USERNAME', 'admin')
     monkeypatch.setenv('ADMIN_PASSWORD', 'senha-forte')
 
+    default_resumo = {
+        'temporada_ativa': None,
+        'metricas': {'total_torneios': 0, 'total_duelistas': 0, 'total_partidas': 0},
+        'lider': None,
+        'ultimo_torneio': None,
+    }
+    monkeypatch.setattr(PublicService, 'obter_resumo_home', lambda self: default_resumo)
+    monkeypatch.setattr(AdminService, 'listar_temporadas', lambda self: [])
+    monkeypatch.setattr(AdminService, 'obter_temporada_ativa', lambda self: None)
+
     import web.app as app_module
 
     app_module = importlib.reload(app_module)

@@ -58,6 +58,33 @@ class ConexaoFakeAdmin:
     def excluir_torneio(self, torneio_id):
         return torneio_id
 
+    def get_torneio(self, torneio_id):
+        if torneio_id == 999:
+            return None
+        return {'id': torneio_id, 'nome': 'Torneio Teste', 'rodadas': 4, 'quant_duelistas': 16}
+
+    def listar_temporadas(self):
+        return [{'id': 1, 'nome': 'Temporada 1', 'ativa': 1}]
+
+    def obter_temporada_ativa(self):
+        return {'id': 1, 'nome': 'Temporada 1', 'ativa': 1}
+
+    def criar_temporada(self, nome, data_inicio, data_fim, ativa=False):
+        self.temporada_criada = (nome, data_inicio, data_fim, ativa)
+        return 10
+
+    def atualizar_temporada(self, id, nome, data_inicio, data_fim, ativa=False):
+        self.temporada_atualizada = (id, nome, data_inicio, data_fim, ativa)
+
+    def definir_temporada_ativa(self, id):
+        self.temporada_ativada = id
+
+    def excluir_temporada(self, id):
+        self.temporada_excluida = id
+
+    def atualizar_torneio(self, id, nome, rodadas, quant_duelistas, data, temporada_id):
+        self.torneio_atualizado = (id, nome, rodadas, quant_duelistas, data, temporada_id)
+
 
 def ordenar_duelistas(duelistas):
     return sorted(duelistas, key=lambda d: (-d.pontos, d.derrotas, d.nome.casefold()))
@@ -188,5 +215,60 @@ def test_obter_duelista_por_nome_inclui_inativos():
 
     inexistente = service.obter_duelista_por_nome('Inexistente')
     assert inexistente is None
+
+
+def test_cadastrar_torneio_rejeita_data_invalida():
+    service = AdminService(ConexaoFakeAdmin(), ordenar_duelistas)
+
+    ok, torneio_id, msg = service.cadastrar_torneio('Etapa 1', '4', '16', '25/03/2026')
+    assert ok is False
+    assert torneio_id is None
+    assert 'AAAA-MM-DD' in msg
+
+
+def test_crud_temporadas_e_validacao_intervalo_datas():
+    conexao = ConexaoFakeAdmin()
+    service = AdminService(conexao, ordenar_duelistas)
+
+    ok_vazio, msg_vazio = service.criar_temporada('', '2026-01-01', '2026-06-30', True)
+    assert ok_vazio is False
+    assert 'obrigatório' in msg_vazio
+
+    ok_inv, msg_inv = service.criar_temporada('T2', '2026-06-30', '2026-01-01', True)
+    assert ok_inv is False
+    assert 'anterior' in msg_inv
+
+    ok_cria, _ = service.criar_temporada('T2', '2026-01-01', '2026-06-30', True)
+    assert ok_cria is True
+    assert conexao.temporada_criada == ('T2', '2026-01-01', '2026-06-30', True)
+
+    ok_edit, _ = service.atualizar_temporada(1, 'T2 Edit', '2026-01-01', '2026-12-31', False)
+    assert ok_edit is True
+    assert conexao.temporada_atualizada[0] == 1
+
+    ok_ativ, _ = service.definir_temporada_ativa(1)
+    assert ok_ativ is True
+    assert conexao.temporada_ativada == 1
+
+    ok_exc, _ = service.excluir_temporada(1)
+    assert ok_exc is True
+    assert conexao.temporada_excluida == 1
+
+
+def test_atualizar_torneio_e_obter_torneio():
+    conexao = ConexaoFakeAdmin()
+    service = AdminService(conexao, ordenar_duelistas)
+
+    assert service.obter_torneio(1)['id'] == 1
+    assert service.obter_torneio(999) is None
+
+    ok_data_inv, msg = service.atualizar_torneio(1, 'Torneio', '4', '16', 'invalida', None)
+    assert ok_data_inv is False
+    assert 'AAAA-MM-DD' in msg
+
+    ok_upd, _ = service.atualizar_torneio(1, 'Torneio Edit', '5', '32', '2026-08-20', '2')
+    assert ok_upd is True
+    assert conexao.torneio_atualizado == (1, 'Torneio Edit', 5, 32, '2026-08-20', 2)
+
 
 
