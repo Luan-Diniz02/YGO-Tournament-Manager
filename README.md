@@ -1,5 +1,5 @@
 <p align="center">
-  <a href="https://ygo-tournament-manager.onrender.com" target="_blank" rel="noopener noreferrer">
+  <a href="https://ygo-tournament-manager.vercel.app" target="_blank" rel="noopener noreferrer">
     <img src="web/static/icons/puzzle-transparent.png" alt="Logo Liga YGO Marabá - Enigma do Milênio" width="88" height="88">
   </a>
 </p>
@@ -7,7 +7,7 @@
 <h1 align="center">Liga YGO Marabá — Tournament Manager</h1>
 
 <p align="center">
-  <a href="https://ygo-tournament-manager.onrender.com"><img src="https://img.shields.io/badge/Demo%20ao%20Vivo-Render-brightgreen?logo=render&logoColor=white&style=flat-square" alt="Demo ao Vivo no Render"></a>
+  <a href="https://ygo-tournament-manager.vercel.app"><img src="https://img.shields.io/badge/Demo%20ao%20Vivo-Vercel-000000?logo=vercel&logoColor=white&style=flat-square" alt="Demo ao Vivo na Vercel"></a>
   <img src="https://img.shields.io/badge/Python-3.10%2B-blue?logo=python&logoColor=white&style=flat-square" alt="Python 3.10+">
   <img src="https://img.shields.io/badge/Database-MySQL%208.0%20%7C%20TiDB-00758F?logo=mysql&logoColor=white&style=flat-square" alt="MySQL 8.0 / TiDB">
   <img src="https://img.shields.io/badge/License-MIT-green?style=flat-square" alt="Licença MIT">
@@ -21,7 +21,7 @@
 
 ## Sobre o Projeto
 
-Plataforma web para lojas e comunidades competitivas de Yu-Gi-Oh! TCG gerenciarem torneios, temporadas e classificações sem depender de planilhas manuais. Elimina erros de desempate, preserva o histórico entre temporadas e oferece consulta móvel em tempo real — disponível em produção no [Render](https://ygo-tournament-manager.onrender.com) (status da infraestrutura em [`/health`](https://ygo-tournament-manager.onrender.com/health)).
+Plataforma web para lojas e comunidades competitivas de Yu-Gi-Oh! TCG gerenciarem torneios, temporadas e classificações sem depender de planilhas manuais. Elimina erros de desempate, preserva o histórico entre temporadas e oferece consulta móvel em tempo real — disponível em produção na [Vercel](https://ygo-tournament-manager.vercel.app) (status da infraestrutura em [`/health`](https://ygo-tournament-manager.vercel.app/health)).
 
 ## Funcionalidades
 
